@@ -21,6 +21,14 @@
   const firstPicture = v => { if (!v.poster && v.dataset.poster) v.poster = v.dataset.poster; };
   const soon = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { soon.unobserve(e.target); firstPicture(e.target); } }), { rootMargin: '220% 0px' });
   vids.forEach(v => { v.muted = true; if (v.dataset.at) v.at = +v.dataset.at; if (v.dataset.poster) soon.observe(v); near.observe(v); seen.observe(v); });
+  const WAKE = 3, asked = new Set(); let line = [], busy = 0;
+  const wake = () => { while (busy < WAKE && line.length) { busy++; fetch(line.shift(), { method: 'HEAD' }).catch(() => {}).finally(() => { busy--; wake(); }); } };
+  const coming = new IntersectionObserver(es => {
+    const come = es.filter(e => e.isIntersecting).map(e => e.target); come.forEach(a => { coming.unobserve(a); const row = a.closest('.strip'); if (row) $$('img', row).forEach(i => { i.loading = 'eager'; }); });
+    const files = [...new Set(come.flatMap(a => a.dataset.id ? [a.matches('.tile') || $('video', a)?.src ? '' : $('video', a)?.dataset.src, FILMS[a.dataset.id].full] : LANGS.map(l => l[2])))].filter(u => u && !asked.has(u));
+    files.forEach(u => asked.add(u)); line = [...files, ...line]; wake();
+  }, { rootMargin: '220% 0px' });
+  $$('.film[data-id],.tongue').forEach(a => coming.observe(a));
   if (history.state?.film) history.replaceState(null, '');
   document.addEventListener('visibilitychange', () => vids.forEach(sync));
   setInterval(() => { for (const v of vids) if (v.seen && v.duration) v.parentNode.style.setProperty('--p', (v.currentTime / v.duration).toFixed(4)); }, 250);
