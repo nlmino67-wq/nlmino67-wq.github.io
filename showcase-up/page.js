@@ -6,12 +6,13 @@
   const autoplay = !calm && !saver, clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const icon = $('#icons').content;
   const pieces = !!document.createElement('video').canPlayType('application/vnd.apple.mpegurl'), fileOf = i => pieces && FILMS[i].cut || FILMS[i].full;
+  const source = v => pieces && !('GestureEvent' in window) && v.dataset.cut || v.dataset.src;
   const vids = $$('video[data-src]');
   const signs = on => document.documentElement.classList.toggle('still', on); signs(!autoplay);
   const play = v => { const p = v.play(); if (p) p.then(() => signs(!autoplay), e => { if (e.name === 'NotAllowedError') signs(true); }); };
   let held = false;
   const sync = v => { if (!v.src) return; (v.seen && !document.hidden && !box.open && !held) ? v.paused && play(v) : v.pause(); };
-  const load = v => { if (v.src || !autoplay || !v.near || box.open) return; v.src = v.dataset.src; v.preload = 'auto'; if (v.at) v.currentTime = v.at; sync(v); };
+  const load = v => { if (v.src || !autoplay || !v.near || box.open) return; v.src = source(v); v.preload = 'auto'; if (v.at) v.currentTime = v.at; sync(v); };
   const shot = document.createElement('canvas'), hold = (v, to = v) => {
     if (v.readyState < 2 || !v.videoWidth) return; shot.width = v.videoWidth; shot.height = v.videoHeight; try { const p = shot.getContext('2d'); p.drawImage(v, 0, 0); if (p.getImageData(v.videoWidth >> 1, v.videoHeight >> 1, 1, 1).data[3]) to.poster = shot.toDataURL('image/jpeg', .82); } catch (e) { /* the first still stays */ }
   };
@@ -21,12 +22,13 @@
   const seen = new IntersectionObserver(es => es.forEach(e => { e.target.seen = e.isIntersecting; sync(e.target); }), { threshold: .2 });
   const firstPicture = v => { if (!v.poster && v.dataset.poster) v.poster = v.dataset.poster; };
   const soon = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { soon.unobserve(e.target); firstPicture(e.target); } }), { rootMargin: '220% 0px' });
-  vids.forEach(v => { v.muted = true; if (v.dataset.at) v.at = +v.dataset.at; if (v.dataset.poster) soon.observe(v); near.observe(v); seen.observe(v); });
+  vids.forEach(v => { v.muted = true; v.addEventListener('error', () => { if (v.getAttribute('src')?.endsWith('m3u8')) { v.at = v.currentTime || v.at; delete v.dataset.cut; v.removeAttribute('src'); load(v); } });
+    if (v.dataset.at) v.at = +v.dataset.at; if (v.dataset.poster) soon.observe(v); near.observe(v); seen.observe(v); });
   const WAKE = 3, sent = new Set(); let line = [], busy = 0;
   const wake = () => { while (busy < WAKE && line.length) { const u = line.shift(); sent.add(u); busy++; fetch(u, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' }).then(r => r.status === 206 ? r.arrayBuffer() : r.body.cancel()).catch(() => {}).finally(() => { busy--; wake(); }); } };
   const ask = us => { line = [...new Set([...us, ...line])].filter(u => u && !sent.has(u)); wake(); };
-  const first = i => { const f = fileOf(i); return f.endsWith('m3u8') ? ['start.mp4', '000.mp4'].map(n => f.replace(/[^/]+$/, n)) : [f]; };
-  const files = a => { const own = $('video', a), { id, watch, lang } = a.dataset; return id ? [own && !own.src && !a.matches('.tile') ? own.dataset.src : '', ...first(id)] : lang === 'en' ? first(watch) : [a.getAttribute('href')]; };
+  const head = f => f.endsWith('m3u8') ? ['start.mp4', '000.mp4'].map(n => f.replace(/[^/]+$/, n)) : [f], first = i => head(fileOf(i));
+  const files = a => { const own = $('video', a), { id, watch, lang } = a.dataset; return id ? [...(own && !own.src && !a.matches('.tile') ? head(source(own)) : []), ...first(id)] : lang === 'en' ? first(watch) : [a.getAttribute('href')]; };
   const coming = new IntersectionObserver(es => {
     const come = es.filter(e => e.isIntersecting).map(e => e.target), tiles = come.filter(a => a.matches('.tile')), rest = come.filter(a => !a.matches('.tile'));
     come.forEach(a => { coming.unobserve(a); const row = a.closest('.strip'); if (row) $$('img', row).forEach(i => { i.loading = 'eager'; }); });
