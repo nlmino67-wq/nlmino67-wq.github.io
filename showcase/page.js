@@ -25,9 +25,9 @@
   vids.forEach(v => { v.muted = true; v.addEventListener('error', () => { if (v.getAttribute('src')?.endsWith('m3u8')) { v.at = v.currentTime || v.at; delete v.dataset.cut; v.removeAttribute('src'); load(v); } });
     if (v.dataset.at) v.at = +v.dataset.at; if (v.dataset.poster) soon.observe(v); near.observe(v); seen.observe(v); });
   const WAKE = 3, sent = new Set(); let line = [], busy = 0;
-  const wake = () => { while (busy < WAKE && line.length) { const u = line.shift(); sent.add(u); busy++; fetch(u, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' }).then(r => r.status === 206 ? r.arrayBuffer() : r.body.cancel()).catch(() => {}).finally(() => { busy--; wake(); }); } };
+  const wake = () => { while (busy < WAKE && line.length) { const u = line.shift(); sent.add(u); busy++; fetch(u, { headers: { Range: 'bytes=0-1' }, cache: 'no-store', priority: 'low' }).then(r => r.status === 206 ? r.arrayBuffer() : r.body.cancel()).catch(() => {}).finally(() => { busy--; wake(); }); } };
   const ask = us => { line = [...new Set([...us, ...line])].filter(u => u && !sent.has(u)); wake(); };
-  const head = (f, piece = '000') => f.endsWith('m3u8') ? [f, ...['start', piece].map(n => f.replace(/[^/]+$/, n + '.mp4'))] : [f], first = i => head(fileOf(i)), begin = v => v.src ? [] : head(source(v), v.dataset.from);
+  const head = (f, at) => f.endsWith('m3u8') ? [f, ...['start', '000', ...(at ? ['001', at] : [])].map(n => f.replace(/[^/]+$/, n + '.mp4'))] : [f], first = i => head(fileOf(i)), begin = v => v.src ? [] : head(source(v), v.dataset.from);
   const files = a => { if (a.matches('video')) return begin(a); const own = !a.matches('.tile') && $('video', a), { id, watch, lang } = a.dataset; return [...(own ? begin(own) : []), ...(id ? first(id) : lang === 'en' ? first(watch) : [a.getAttribute('href')])]; };
   const coming = new IntersectionObserver(es => {
     const come = es.filter(e => e.isIntersecting).map(e => e.target), tiles = come.filter(a => a.matches('.tile')), rest = come.filter(a => !a.matches('.tile'));
