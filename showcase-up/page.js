@@ -27,14 +27,14 @@
   const WAKE = 3, sent = new Set(); let line = [], busy = 0;
   const wake = () => { while (busy < WAKE && line.length) { const u = line.shift(); sent.add(u); busy++; fetch(u, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' }).then(r => r.status === 206 ? r.arrayBuffer() : r.body.cancel()).catch(() => {}).finally(() => { busy--; wake(); }); } };
   const ask = us => { line = [...new Set([...us, ...line])].filter(u => u && !sent.has(u)); wake(); };
-  const head = f => f.endsWith('m3u8') ? ['start.mp4', '000.mp4'].map(n => f.replace(/[^/]+$/, n)) : [f], first = i => head(fileOf(i));
-  const files = a => { const own = $('video', a), { id, watch, lang } = a.dataset; return id ? [...(own && !own.src && !a.matches('.tile') ? head(source(own)) : []), ...first(id)] : lang === 'en' ? first(watch) : [a.getAttribute('href')]; };
+  const head = (f, piece = '000') => f.endsWith('m3u8') ? [f, ...['start', piece].map(n => f.replace(/[^/]+$/, n + '.mp4'))] : [f], first = i => head(fileOf(i)), begin = v => v.src ? [] : head(source(v), v.dataset.from);
+  const files = a => { if (a.matches('video')) return begin(a); const own = !a.matches('.tile') && $('video', a), { id, watch, lang } = a.dataset; return [...(own ? begin(own) : []), ...(id ? first(id) : lang === 'en' ? first(watch) : [a.getAttribute('href')])]; };
   const coming = new IntersectionObserver(es => {
     const come = es.filter(e => e.isIntersecting).map(e => e.target), tiles = come.filter(a => a.matches('.tile')), rest = come.filter(a => !a.matches('.tile'));
     come.forEach(a => { coming.unobserve(a); const row = a.closest('.strip'); if (row) $$('img', row).forEach(i => { i.loading = 'eager'; }); });
     line.push(...tiles.flatMap(files)); ask(rest.flatMap(files));
   }, { rootMargin: '220% 0px' });
-  $$('.film[data-id],.tongue,.watch[data-lang]').forEach(a => coming.observe(a));
+  $$('.film,.tongue,.watch[data-lang],video.loop').forEach(a => coming.observe(a));
   if (history.state?.film) history.replaceState(null, '');
   document.addEventListener('visibilitychange', () => vids.forEach(sync));
   setInterval(() => { for (const v of vids) if (v.seen && v.duration) v.parentNode.style.setProperty('--p', (v.currentTime / v.duration).toFixed(4)); }, 250);
